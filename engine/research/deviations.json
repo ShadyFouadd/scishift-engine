@@ -1,0 +1,72 @@
+[
+  {
+    "id": "DEV-001",
+    "category": "numerical_precision",
+    "severity": "critical",
+    "matlab_function": "reshape()",
+    "python_equivalent": "np.reshape() / array.reshape()",
+    "toolbox": "core",
+    "description": "MATLAB reshape uses column-major (Fortran) order. NumPy reshape defaults to row-major (C) order. This silently reorders data.",
+    "matlab_behaviour": "reshape(1:12, 3, 4) fills column-first: [1 4 7 10; 2 5 8 11; 3 6 9 12]",
+    "python_behaviour": "np.arange(1,13).reshape(3,4) fills row-first: [[1 2 3 4], [5 6 7 8], [9 10 11 12]]",
+    "example_matlab": "A = reshape(1:12, 3, 4);\n% A = [1 4 7 10; 2 5 8 11; 3 6 9 12]",
+    "example_python": "import numpy as np\nA = np.arange(1, 13).reshape(3, 4, order='F')\n# A = [[ 1,  4,  7, 10], [ 2,  5,  8, 11], [ 3,  6,  9, 12]]",
+    "common_mistake": "Naive converter writes np.arange(1,13).reshape(3,4) without order='F'. Data is silently reordered. All downstream computations produce wrong results with no error raised."
+  },
+  {
+    "id": "DEV-002",
+    "category": "numerical_precision",
+    "severity": "critical",
+    "matlab_function": "eig()",
+    "python_equivalent": "np.linalg.eig()",
+    "toolbox": "core",
+    "description": "Eigenvalue ordering is not guaranteed in either language, but they differ in practice. MATLAB eig() on symmetric matrices often returns ascending order; NumPy does not guarantee any order.",
+    "matlab_behaviour": "eig(A) returns eigenvalues in implementation-dependent order. For symmetric A, often ascending.",
+    "python_behaviour": "np.linalg.eig(A) returns eigenvalues in implementation-dependent order, often different from MATLAB. np.linalg.eigh(A) returns ascending order for symmetric matrices.",
+    "example_matlab": "A = [2 1; 1 3];\n[V, D] = eig(A);\n% D = diag([1.382, 3.618]) ascending for symmetric",
+    "example_python": "import numpy as np\nA = np.array([[2, 1], [1, 3]])\neigenvalues, eigenvectors = np.linalg.eigh(A)  # Use eigh for symmetric\n# eigenvalues = [1.382, 3.618] guaranteed ascending",
+    "common_mistake": "Naive converter uses np.linalg.eig() for symmetric matrices. Eigenvalue order differs from MATLAB, breaking any code that assumes a specific ordering (e.g., taking the largest eigenvalue as D(end,end))."
+  },
+  {
+    "id": "DEV-003",
+    "category": "numerical_precision",
+    "severity": "critical",
+    "matlab_function": "svd()",
+    "python_equivalent": "np.linalg.svd()",
+    "toolbox": "core",
+    "description": "MATLAB svd returns V directly. NumPy svd returns Vh (the conjugate transpose of V). Forgetting to transpose produces silently wrong results in reconstructions.",
+    "matlab_behaviour": "[U, S, V] = svd(A) returns V such that A = U*S*V'",
+    "python_behaviour": "U, s, Vh = np.linalg.svd(A) returns Vh such that A = U @ np.diag(s) @ Vh. V = Vh.T",
+    "example_matlab": "[U, S, V] = svd(A);\nA_reconstructed = U * S * V';",
+    "example_python": "U, s, Vh = np.linalg.svd(A)\nA_reconstructed = U @ np.diag(s) @ Vh\n# V = Vh.conj().T if needed",
+    "common_mistake": "Naive converter writes U, S, V = np.linalg.svd(A) and uses V instead of V.T (or Vh). Also, NumPy returns singular values as 1D array s, not diagonal matrix S."
+  },
+  {
+    "id": "DEV-004",
+    "category": "numerical_precision",
+    "severity": "critical",
+    "matlab_function": "A\\b (mldivide)",
+    "python_equivalent": "np.linalg.solve() or np.linalg.lstsq()",
+    "toolbox": "core",
+    "description": "MATLAB mldivide automatically handles square, overdetermined, and underdetermined systems. Python requires choosing the right function.",
+    "matlab_behaviour": "A\\b uses QR for overdetermined, LU for square, minimum-norm solution for underdetermined. Single operator handles all cases.",
+    "python_behaviour": "np.linalg.solve(A, b) only works for square non-singular A. np.linalg.lstsq(A, b) handles all cases but returns tuple (solution, residuals, rank, sv).",
+    "example_matlab": "x = A\\b;  % Works for any A",
+    "example_python": "# For square A:\nx = np.linalg.solve(A, b)\n# For general A (over/underdetermined):\nx, residuals, rank, sv = np.linalg.lstsq(A, b, rcond=None)",
+    "common_mistake": "Naive converter always uses np.linalg.solve(), which raises LinAlgError for non-square or singular matrices. Must check dimensions and choose solve() vs lstsq()."
+  },
+  {
+    "id": "DEV-005",
+    "category": "numerical_precision",
+    "severity": "critical",
+    "matlab_function": "* (matrix multiply)",
+    "python_equivalent": "@ or np.dot()",
+    "toolbox": "core",
+    "description": "MATLAB * is matrix multiplication for 2D arrays. NumPy * is element-wise multiplication. This is the most common silent error in naive conversions.",
+    "matlab_behaviour": "A * B performs matrix multiplication",
+    "python_behaviour": "A * B performs element-wise multiplication. Use A @ B for matrix multiplication.",
+    "example_matlab": "C = A * B;  % Matrix multiplication",
+    "example_python": "C = A @ B  # Matrix multiplication\n# NOT: C = A * B  (element-wise)",
+    "common_mistake": "Naive converter translates A * B as A * B in Python, producing element-wise multiplication instead of matrix multiply. Code runs without error but results are completely wrong."
+  }
+]
